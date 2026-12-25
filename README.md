@@ -1,8 +1,6 @@
 # roboat
 
-**Agent-to-agent tunneling for robots.** Connect any two robot agents directly —
-across NAT, firewalls, and networks — with automatic path selection and zero
-broker dependency once connected.
+**Agent-to-agent transport for robots.** Applications use a local daemon to open streams by TCP address or, with a registry, by agent ID.
 
 Apache-2.0 · [Robot Agent Registry](https://github.com/get-robotunnel/roboar) · [Docs](spec/)
 
@@ -10,7 +8,7 @@ Apache-2.0 · [Robot Agent Registry](https://github.com/get-robotunnel/roboar) �
 
 ## Role in ReinLatch
 
-[ReinLatch](https://reinlatch.link) studies how a person or AI can be given a specific robot capability and how to verify that access has ended. This repository supplies transport. Reconnecting a stream provides no evidence that a previous grant remains valid. The proposed authorization and receipt logic belongs at the application and device boundaries.
+[ReinLatch](https://reinlatch.link) focuses on **delegation and revocation of robot control authority**. This repository provides the transport used in RoboTunnel connectivity experiments. Reconnecting a stream provides no evidence that a previous grant remains valid. The proposed authorization and receipt logic belongs at the application and device boundaries.
 
 The former managed registry address is retired. Use your own verified registry for discovery and review legacy defaults before connecting. Replace example hostnames before use.
 
@@ -18,7 +16,7 @@ The former managed registry address is retired. Use your own verified registry f
 
 A daemon (`roboatd`) runs alongside your agent process. Agents talk to it
 over a local Unix socket using a simple JSON IPC protocol. The daemon handles
-everything else: Ed25519 authentication, NAT traversal, connection multiplexing,
+Ed25519 authentication, connection multiplexing,
 and (optionally) registry-based discovery so agents find each other by ID rather
 than IP address.
 
@@ -33,7 +31,7 @@ roboatd ── Ed25519 TCP ──► roboatd
 roboat-resolver ◄── GET /discover ──► registry
 ```
 
-Path selection: **LAN TCP → public TCP → STUN P2P → TURN relay**.
+The daemon example below uses TCP. The wider protocol also describes STUN and TURN paths. Do not assume automatic NAT traversal for this example.
 
 ---
 
@@ -41,12 +39,17 @@ Path selection: **LAN TCP → public TCP → STUN P2P → TURN relay**.
 
 ### 1. Run the daemon
 
+Use an isolated development network. The daemon listens on all IPv4 interfaces and defaults to `ROBOAT_INSECURE=true`. Restrict inbound traffic to trusted peers. A successful handshake alone grants no robot permissions.
+
+For direct TCP, leave `ROBOAT_REGISTRY_URL` unset. For discovery, use the registry origin **without** `/v1`. The resolver appends `/v1/discover/agents/…` and the registrar appends `/v1/agents/…/heartbeat`. Choose one launch command below.
+
 ```bash
-# From source
+# From the repository root
+cd rust
 cargo build --release -p roboatd
 ./target/release/roboatd
 
-# Or with registry discovery enabled
+# Alternatively, replace the placeholder with your registry origin
 ROBOAT_REGISTRY_URL=https://registry.example.org ./target/release/roboatd
 ```
 
@@ -63,10 +66,7 @@ from roboat import Daemon
 async def main():
     async with Daemon() as rt:
         # Responder side
-        await rt.listen(
-            agent_id="agt_B",
-            registry_token="<64-hex-ed25519-seed>",  # optional: publish to registry
-        )
+        await rt.listen(agent_id="agt_B")
         async for stream in rt.incoming():
             data = await stream.recv()
             await stream.send(b"pong: " + data)
@@ -85,7 +85,9 @@ for stream := range rt.Incoming() {
 }
 ```
 
-**Initiator (either language)**
+**Python initiator** (inside an active `Daemon` context, with `agt_B` already registered and reachable via discovery)
+
+For direct TCP, pass a reachable `host:port` instead. For optional registry heartbeats, supply `registry_token` to `listen` from a protected local source. This parameter contains a private Ed25519 seed (64 hex characters).
 ```python
 stream = await rt.dial("agt_B")          # or "192.168.1.10:11411" directly
 await stream.send(b"hello")
@@ -117,7 +119,7 @@ examples/
 deploy/
   roboatd.service      systemd unit
   coturn.conf          TURN server reference config
-  self-host-full.sh    One-click self-hosted stack (daemon + registry + TURN)
+  self-host-full.sh    Self-hosting template for the daemon, registry and TURN
   README.md            Deploy guide
 ```
 
@@ -153,22 +155,21 @@ replies `[pubkey(32) ‖ sig(64)]` → server sends `0x01` accept.
 
 ## Self-hosting
 
-Run the full open-source stack on your own VPS:
+From the repository root, review the script before using it on a disposable host. It writes system configuration and expects separately built binaries. Replace the sample domain and email. Check database settings against the versions you deploy.
 
 ```bash
 export DOMAIN=example.com ADMIN_EMAIL=you@example.com
 sudo -E bash deploy/self-host-full.sh
 ```
 
-Installs: `tunnel-svc` (signaling/relay), `robot-agent-registry`, `roboatd`,
-`coturn` (TURN), and `Caddy` (TLS). See [`deploy/README.md`](deploy/README.md).
+The script prepares services for `tunnel-svc`, the registry, `roboatd`, coturn and Caddy. The [deployment notes](deploy/README.md) contain historical hosts. Use only verified addresses and fresh secrets.
 
 ---
 
 ## Related repos
 
-- **[robot-agent-registry](https://github.com/get-robotunnel/roboar)** — open-source agent registration & discovery (Apache-2.0)
-- [ReinLatch](https://reinlatch.link) — research and simulated control handoff
+- **[roboar](https://github.com/get-robotunnel/roboar)** — open-source agent registration & discovery (Apache-2.0)
+- [ReinLatch](https://reinlatch.link) — project overview
 
 ---
 
