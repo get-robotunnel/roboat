@@ -4,9 +4,15 @@
 across NAT, firewalls, and networks — with automatic path selection and zero
 broker dependency once connected.
 
-Apache-2.0 · [Robot Agent Registry](https://reg.robotunnel.io) · [Docs](spec/)
+Apache-2.0 · [Robot Agent Registry](https://github.com/get-robotunnel/roboar) · [Docs](spec/)
 
 ---
+
+## Role in ReinLatch
+
+[ReinLatch](https://reinlatch.link) studies how a person or AI can be given a specific robot capability and how to verify that access has ended. This repository supplies transport. Reconnecting a stream provides no evidence that a previous grant remains valid. The proposed authorization and receipt logic belongs at the application and device boundaries.
+
+The former managed registry address is retired. Use your own verified registry for discovery and review legacy defaults before connecting. Replace example hostnames before use.
 
 ## What this is
 
@@ -41,7 +47,7 @@ cargo build --release -p roboatd
 ./target/release/roboatd
 
 # Or with registry discovery enabled
-ROBOAT_REGISTRY_URL=https://reg.robotunnel.io ./target/release/roboatd
+ROBOAT_REGISTRY_URL=https://registry.example.org ./target/release/roboatd
 ```
 
 Default socket: `/var/run/roboat/roboatd.sock`  
@@ -161,8 +167,8 @@ Installs: `tunnel-svc` (signaling/relay), `robot-agent-registry`, `roboatd`,
 
 ## Related repos
 
-- **[robot-agent-registry](https://github.com/get-robotunnel/robot-agent-registry)** — open-source agent registration & discovery (Apache-2.0)
-- **[Robot Operations](https://ops.robotunnel.io)** — commercial ops platform built on this tunnel
+- **[robot-agent-registry](https://github.com/get-robotunnel/roboar)** — open-source agent registration & discovery (Apache-2.0)
+- [ReinLatch](https://reinlatch.link) — research and simulated control handoff
 
 ---
 
